@@ -54,6 +54,11 @@ not changed by this release.
 
 ## [Unreleased]
 
+### Changed
+- The header shows the NEXUS logo in Live mode as well as Demo. The
+  department logo (`public/logo.png`) is removed: NEXUS is the product's own
+  brand and names no institution, in keeping with 2.24.0.
+
 ## [2.24.0] - 2026-11-11
 
 The institution is a deployment setting. The code names none.
