@@ -154,3 +154,40 @@ export function isScribeEnabled({ search = '', storage, env = {} } = {}) {
     } catch { /* blocked */ }
     return env.VITE_AURA_SCRIBE === 'on';
 }
+
+/**
+ * The switch in the panel ("Animated AURA (preview)"). A tap is the newest thing
+ * the person said, so it beats the address until the page is next loaded. It is
+ * kept here as well as in storage: signing out remounts the panel, and storage
+ * may be blocked.
+ */
+export const SCRIBE_CHANGE_EVENT = 'aura-scribe-changed';
+
+let tapped = null;
+
+const browserStorage = () => {
+    try { return window.localStorage; } catch { return undefined; }
+};
+
+/** What this browser should show now: the tap, else the address, storage or build. */
+export function readScribeFlag() {
+    if (tapped !== null) return tapped;
+    return isScribeEnabled({
+        search: window.location.search, storage: browserStorage(), env: import.meta.env,
+    });
+}
+
+/**
+ * Turn the animated AURA on or off for this browser. The event carries the value,
+ * because a listener that re-read the flag would let `?scribe=1` undo the tap.
+ */
+export function setScribeEnabled(on) {
+    tapped = Boolean(on);
+    try { browserStorage()?.setItem(SCRIBE_FLAG_KEY, tapped ? '1' : '0'); } catch { /* blocked */ }
+    window.dispatchEvent(new CustomEvent(SCRIBE_CHANGE_EVENT, { detail: tapped }));
+}
+
+/** What a page load does to the tap. For tests, which share one page. */
+export function forgetScribeTap() {
+    tapped = null;
+}

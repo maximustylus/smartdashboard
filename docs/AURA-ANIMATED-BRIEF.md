@@ -188,7 +188,7 @@ voxel / pixel material
 
 ## 9 · v1, as built (branch `aura`, behind a flag)
 
-**Turning it on.** It is off by default. Add `?scribe=1` to the app URL to turn it on for that browser; it is remembered. `?scribe=0` turns it off again. `VITE_AURA_SCRIBE=on` at build time turns it on for everyone who has not opted out.
+**Turning it on.** It is off by default. Use the "Animated AURA (preview)" switch at the foot of AURA's first screen, or add `?scribe=1` to the app URL to turn it on for that browser; it is remembered. `?scribe=0` turns it off again. `VITE_AURA_SCRIBE=on` at build time turns it on for everyone who has not opted out.
 
 **Where it lives.**
 

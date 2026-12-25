@@ -63,6 +63,18 @@ describe('firebase.json hosting headers', () => {
     });
 
     /**
+     * The same page under the address people actually open. Hosting matches rules on
+     * the request path, so the `/index.html` rule never covered `/`, and the
+     * home-screen icon opens `/`.
+     */
+    it('never caches the page at /', () => {
+        const cacheControl = headersFor('/')?.['Cache-Control'];
+        expect(cacheControl, '/ has no Cache-Control rule').toBeTruthy();
+        expect(cacheControl).toMatch(/no-store|no-cache/);
+        expect(cacheControl).not.toMatch(/max-age=[1-9]/);
+    });
+
+    /**
      * A cached service worker keeps registering an old script — which is how a
      * push-notification fix ships and never arrives.
      */
