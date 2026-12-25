@@ -1,20 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { BrainCircuit, Sparkles, X } from 'lucide-react';
 import { AuraScribeGlyph } from './AuraScribe';
-import { isScribeEnabled } from '../utils/auraScribe';
-
-const scribeFlag = () => {
-  let storage;
-  try { storage = window.localStorage; } catch { storage = undefined; }
-  return isScribeEnabled({ search: window.location.search, storage, env: import.meta.env });
-};
+import { useScribeFlag } from '../utils/useScribeFlag';
 
 const AuraGreeting = ({ openAuraChat, dailyPatientLoad = 120 }) => {
   const [showBubble, setShowBubble] = useState(false);
   const [isExiting, setIsExiting] = useState(false); // 🌟 NEW: Controls the macOS minimize animation
   const [phase, setPhase] = useState('quote'); 
   const [currentQuote, setCurrentQuote] = useState('');
-  const [scribeOn] = useState(scribeFlag);
+  const scribeOn = useScribeFlag();
 
   const getDailySmartQuote = () => {
     const now = new Date();

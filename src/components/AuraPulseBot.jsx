@@ -60,8 +60,9 @@ import { legacyPulseKeys, pulseTimestamp } from '../utils/pulseKeys';
 import responseParser from '../../functions/responseParser.cjs';
 import AuraScribe from './AuraScribe';
 import {
-    deriveScribeState, isScribeEnabled, coverTint, SCRIBE_STATES, TAP_STILL_MS, REST_AFTER_MS,
+    deriveScribeState, setScribeEnabled, coverTint, SCRIBE_STATES, TAP_STILL_MS, REST_AFTER_MS,
 } from '../utils/auraScribe';
+import { useScribeFlag } from '../utils/useScribeFlag';
 
 // ─── CLOUD FUNCTION LINK ──────────────────────────────────────────────────────
 const functions = getFunctions(undefined, 'us-central1');
@@ -147,17 +148,14 @@ export default function AuraPulseBot({ isOpen, onClose, onOpen: _onOpen, user })
 
     /*
      * The animated AURA (`docs/AURA-ANIMATED-BRIEF.md`). Off unless the flag is
-     * on: `?scribe=1` for this browser, or `VITE_AURA_SCRIBE=on` at build. The
+     * on: the switch on the first screen or `?scribe=1` for this browser, or
+     * `VITE_AURA_SCRIBE=on` at build. The
      * state is DERIVED from what the panel shows (`deriveScribeState`), so the
      * only things tracked here are the ones the screen cannot show: keystroke
      * rhythm (never the words), the time since anything happened, and a
      * dismissed check-in.
      */
-    const [scribeOn] = useState(() => {
-        let storage;
-        try { storage = window.localStorage; } catch { storage = undefined; }
-        return isScribeEnabled({ search: window.location.search, storage, env: import.meta.env });
-    });
+    const scribeOn = useScribeFlag();
     const [scribeEvent, setScribeEvent] = useState(null);
     const [, setScribeClock] = useState(0);
     const keystrokeAtRef = useRef(0);
@@ -1564,6 +1562,33 @@ export default function AuraPulseBot({ isOpen, onClose, onOpen: _onOpen, user })
                             </div>
                         )}
 
+                        {/* Outside the scrolling area, so it is in view however many personas there are. */}
+                        {view === 'SELECT' && chatSize !== 'minimized' && (
+                            <div className="shrink-0 flex items-center gap-3 px-5 pt-2.5 pb-3.5 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700">
+                                <div className="flex-1">
+                                    <label htmlFor="aura-scribe-switch" className="block text-sm font-bold text-slate-900 dark:text-slate-100">
+                                        Animated AURA (preview)
+                                    </label>
+                                    <p id="aura-scribe-switch-help" className="text-xs text-slate-600 dark:text-slate-300">
+                                        A pencil and notebook as you chat.
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    id="aura-scribe-switch"
+                                    role="switch"
+                                    aria-checked={scribeOn}
+                                    aria-describedby="aura-scribe-switch-help"
+                                    onClick={() => setScribeEnabled(!scribeOn)}
+                                    className="group/scribe shrink-0 w-[52px] h-11 flex items-center focus:outline-none"
+                                >
+                                    <span className={`relative block w-[52px] h-8 rounded-full transition-colors motion-reduce:transition-none group-focus-visible/scribe:outline group-focus-visible/scribe:outline-[3px] group-focus-visible/scribe:outline-offset-2 group-focus-visible/scribe:outline-amber-500 ${scribeOn ? 'bg-[#5843de] dark:bg-[#7c6cf0]' : 'bg-slate-500'}`}>
+                                        <span className={`absolute top-1 left-1 w-6 h-6 rounded-full bg-white transition-transform motion-reduce:transition-none ${scribeOn ? 'translate-x-5' : ''}`} />
+                                    </span>
+                                </button>
+                            </div>
+                        )}
+
                         {view === 'CHAT' && chatSize !== 'minimized' && (
                             <div className="shrink-0 p-4 bg-white border-t border-slate-100">
                                 {scribeOn && (
@@ -1576,7 +1601,7 @@ export default function AuraPulseBot({ isOpen, onClose, onOpen: _onOpen, user })
                                             draftLength={inputLength}
                                         />
                                         {/* The drawing carries the same sentence as its label; this copy is for sighted readers. */}
-                                        <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 leading-snug" aria-hidden="true">
+                                        <p className="text-[11px] font-bold text-slate-600 leading-snug" aria-hidden="true">
                                             {SCRIBE_STATES[scribeState]}
                                         </p>
                                     </div>

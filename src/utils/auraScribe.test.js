@@ -2,9 +2,10 @@
  * AURA SCRIBE — the gesture follows the screen, and the tap never reads the words.
  * Run: npx vitest run src/utils/auraScribe.test.js
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
     deriveScribeState, tapIntervalSeconds, isListeningToTyping, coverTint, isScribeEnabled,
+    readScribeFlag, setScribeEnabled, forgetScribeTap, SCRIBE_CHANGE_EVENT,
     SCRIBE_STATES, STATE_NAMES, SCRIBE_FLAG_KEY, TAP_BASE_S, TAP_SLOW_S, REST_AFTER_MS,
 } from './auraScribe';
 
@@ -119,5 +120,53 @@ describe('isScribeEnabled', () => {
         const boom = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
         expect(isScribeEnabled({ search: '?scribe=1', storage: boom })).toBe(true);
         expect(isScribeEnabled({ storage: boom })).toBe(false);
+    });
+});
+
+describe('the switch', () => {
+    const reset = () => {
+        forgetScribeTap();
+        localStorage.clear();
+        window.history.replaceState({}, '', '/');
+    };
+    beforeEach(reset);
+    afterEach(() => { vi.restoreAllMocks(); reset(); });
+
+    it('remembers on and off across a page load', () => {
+        setScribeEnabled(true);
+        forgetScribeTap();
+        expect(readScribeFlag()).toBe(true);
+        setScribeEnabled(false);
+        forgetScribeTap();
+        expect(localStorage.getItem(SCRIBE_FLAG_KEY)).toBe('0');
+        expect(readScribeFlag()).toBe(false);
+    });
+
+    it('tells listeners the new value', () => {
+        const heard = vi.fn();
+        const listen = (e) => heard(e.detail);
+        window.addEventListener(SCRIBE_CHANGE_EVENT, listen);
+        setScribeEnabled(true);
+        setScribeEnabled(false);
+        window.removeEventListener(SCRIBE_CHANGE_EVENT, listen);
+        expect(heard.mock.calls).toEqual([[true], [false]]);
+    });
+
+    it('a tap beats the address until the next page load, then the address wins', () => {
+        window.history.replaceState({}, '', '/?scribe=1');
+        expect(readScribeFlag()).toBe(true);
+        setScribeEnabled(false);
+        expect(readScribeFlag()).toBe(false);
+        forgetScribeTap();
+        expect(readScribeFlag()).toBe(true);
+        window.history.replaceState({}, '', '/?scribe=0');
+        expect(readScribeFlag()).toBe(false);
+    });
+
+    it('holds until the page closes when storage is blocked', () => {
+        vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => { throw new Error('blocked'); });
+        expect(readScribeFlag()).toBe(false);
+        expect(() => setScribeEnabled(true)).not.toThrow();
+        expect(readScribeFlag()).toBe(true);
     });
 });

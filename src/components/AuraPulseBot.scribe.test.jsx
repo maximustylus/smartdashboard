@@ -64,6 +64,7 @@ vi.mock('../context/TeamContext', () => ({ useTeam: () => ({ teamId: ctx.teamId 
 
 import AuraPulseBot from './AuraPulseBot';
 import AuraGreeting from './AuraGreeting';
+import { forgetScribeTap } from '../utils/auraScribe';
 
 const USER = { uid: 'uid-alif', id: 'alif', name: 'Alif', title: 'Clinical Exercise Physiologist' };
 
@@ -100,6 +101,7 @@ let scrollIntoView;
 beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    forgetScribeTap();
     window.history.replaceState({}, '', '/');
     clock = Date.now();
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] });
@@ -167,5 +169,62 @@ describe('the animated AURA in the panel', () => {
         typeOut('Are you there?');
         send();
         await waitFor(() => expect(label()).toBe('AURA could not reach the model.'), { timeout: 4000 });
+    });
+});
+
+describe('the Animated AURA switch', () => {
+    const toggle = () => screen.getByRole('switch', { name: 'Animated AURA (preview)' });
+    const openPanel = () => render(
+        <>
+            <AuraGreeting openAuraChat={() => {}} />
+            <AuraPulseBot isOpen onClose={() => {}} onOpen={() => {}} user={USER} />
+        </>,
+    );
+
+    it('starts off, with a name, a description and keyboard focus', () => {
+        openPanel();
+        expect(toggle().getAttribute('aria-checked')).toBe('false');
+        const help = document.getElementById(toggle().getAttribute('aria-describedby'));
+        expect(help.textContent).toMatch(/pencil and notebook/i);
+        // A native button: Enter and Space press it without any code of ours.
+        expect(toggle().tagName).toBe('BUTTON');
+        toggle().focus();
+        expect(document.activeElement).toBe(toggle());
+    });
+
+    it('changes the AURA button and the chat at once, both ways', () => {
+        const { container } = openPanel();
+        fireEvent.click(toggle());
+        expect(toggle().getAttribute('aria-checked')).toBe('true');
+        expect(container.querySelector('.aura-scribe-glyph')).toBeTruthy();
+
+        openSession();
+        expect(scribe()).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Back to Identity Matrix' }));
+
+        fireEvent.click(toggle());
+        expect(toggle().getAttribute('aria-checked')).toBe('false');
+        expect(container.querySelector('.aura-scribe-glyph')).toBeNull();
+        openSession();
+        expect(scribe()).toBeNull();
+    });
+
+    it('a tap is not undone by ?scribe=1 when the panel remounts', () => {
+        window.history.replaceState({}, '', '/?scribe=1');
+        openPanel();
+        fireEvent.click(toggle());
+        cleanup();
+        openPanel();
+        expect(toggle().getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('is only on the first screen, and not when minimised', () => {
+        openPanel();
+        fireEvent.click(screen.getByTitle('Minimize'));
+        expect(screen.queryByRole('switch')).toBeNull();
+        fireEvent.click(screen.getByTitle('Restore'));
+        expect(toggle()).toBeTruthy();
+        openSession();
+        expect(screen.queryByRole('switch')).toBeNull();
     });
 });
