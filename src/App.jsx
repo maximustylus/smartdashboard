@@ -1004,11 +1004,7 @@ export default function App() {
             
             <div className="flex items-center gap-3 md:gap-5 shrink-0">
                 <div className="cursor-pointer" onClick={() => setCurrentView('dashboard')}>
-                    {isDemo ? (
-                        <img src="/nexus.png" alt="NEXUS" className="h-8 md:h-10 w-auto object-contain drop-shadow-sm" onError={(e) => { e.target.style.display = 'none'; }} />
-                    ) : (
-                        <img src="/logo.png" alt="Department" className="h-8 md:h-10 w-auto object-contain drop-shadow-sm" onError={(e) => { e.target.style.display = 'none'; }} />
-                    )}
+                    <img src="/nexus.png" alt="NEXUS" className="h-8 md:h-10 w-auto object-contain drop-shadow-sm" onError={(e) => { e.target.style.display = 'none'; }} />
                 </div>
 
                 <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-900/50 p-1.5 md:p-2 rounded-full border border-slate-100 dark:border-slate-700">

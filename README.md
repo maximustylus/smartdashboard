@@ -215,7 +215,6 @@ nexus/
 |-- public/                        # Static assets and PWA manifest
 |   |-- firebase-messaging-sw.js   # Service worker for push notifications
 |   |-- manifest.json              # Progressive Web App configuration
-|   |-- logo.png                   # Live department branding
 |   |-- nexus.png                  # Sandbox branding
 |   |-- logos/                     # Institution logos
 |-- src/                           # React Frontend Source
