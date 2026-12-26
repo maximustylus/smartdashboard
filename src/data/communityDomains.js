@@ -57,12 +57,16 @@ const gaveAMeasurement = (data) =>
 */
 /**
  * Steps whose answer is never sent to Gemini for an acknowledgement: an exact age,
- * measured figures, a venue, free text, an identifier. The owner's decision,
- * 2026-09-24. The server holds the same list (`functions/communityAck.js`
+ * measured figures, a venue, free text, an identifier (the owner's decision,
+ * 2026-09-24), and since 2026-12-25 the postal code, which is always typed, and the
+ * three health questions: AURA answers a symptom, a fall or low mood with a fixed
+ * sentence only. The server holds the same list (`functions/communityAck.js`
  * `NO_MODEL_DOMAINS`) and refuses these even if asked; a test keeps them equal.
  */
 export const NO_MODEL_STEPS = Object.freeze([
     'age_years', 'grip_kg', 'sit_to_stand', 'measure_setting', 'one_change', 'previous_id',
+    'postal_code',
+    'medical', 'falls', 'wellbeing',
 ]);
 
 export const DOMAIN_CONFIG = [

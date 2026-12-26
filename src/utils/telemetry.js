@@ -67,6 +67,9 @@ import { db } from '../firebase';
 import { loadEventMode, getSessionId } from './assessmentSession';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { toSector, UNKNOWN_SECTOR } from './singapore/postalSectors';
+import {
+    OTHER_ANSWER, PERCEPTION_STEPS, storableAnswer, storableOrUnknown, storablePreviousId, looksIdentifying,
+} from './recognisedAnswers';
 
 /**
  * How long a visitor may be kept waiting on a write that is not for their benefit.
@@ -133,14 +136,34 @@ const NEVER_STORED = Object.freeze([
 
 /**
  * The longest string stored. `firestore.rules` refuses anything longer in
- * `community_assessments`, so text is trimmed here to the same length: a resident
- * who types a long answer has it shortened, and the record is still written.
+ * `community_assessments`, so text is trimmed here to the same length and the record
+ * is still written. A typed answer is not kept at all: see `STORED_AS` below.
  */
 export const MAX_STORED_TEXT = 500;
 
-/** Deep copy with the fields above removed and text trimmed, whatever shape the payload has. */
+/**
+ * ⚠️ THE LAST CHECK ON TYPED TEXT (owner, 2026-12-25). Both parsers already keep
+ *    only the choices on offer; this repeats it by field name at the one place every
+ *    record passes through, for the same reason `NEVER_STORED` lives here: a caller
+ *    cannot leak a typed answer by forgetting. See `recognisedAnswers.js`.
+ */
+const STORED_AS = Object.freeze({
+    ethnicity: (v) => storableOrUnknown('ethnicity', v),
+    housingType: (v) => storableOrUnknown('housing_type', v),
+    previousId: storablePreviousId,
+    previousSessionId: storablePreviousId,
+    ...Object.fromEntries(Object.entries(PERCEPTION_STEPS)
+        .map(([field, step]) => [field, (v) => storableAnswer(step, v)])),
+});
+
+/** The app's own id. It can look like a phone number by chance and holds no answer. */
+const APP_ID_FIELDS = Object.freeze(['sessionId']);
+
+/** Deep copy with the fields above removed or reduced and text trimmed, whatever shape the payload has. */
 const withoutIdentifyingDetail = (value) => {
-    if (typeof value === 'string') return value.slice(0, MAX_STORED_TEXT);
+    if (typeof value === 'string') {
+        return looksIdentifying(value) ? OTHER_ANSWER : value.slice(0, MAX_STORED_TEXT);
+    }
     if (Array.isArray(value)) return value.map(withoutIdentifyingDetail);
     if (value === null || typeof value !== 'object') return value;
     // Dates, timestamps and other non-plain objects pass through untouched: copying
@@ -149,7 +172,8 @@ const withoutIdentifyingDetail = (value) => {
     const out = {};
     Object.entries(value).forEach(([key, inner]) => {
         if (NEVER_STORED.includes(key)) return;
-        out[key] = withoutIdentifyingDetail(inner);
+        if (APP_ID_FIELDS.includes(key)) { out[key] = inner; return; }
+        out[key] = Object.hasOwn(STORED_AS, key) ? STORED_AS[key](inner) : withoutIdentifyingDetail(inner);
     });
     return out;
 };

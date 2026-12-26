@@ -28,6 +28,8 @@
  * sets, and the field that used to carry the system prompt does not exist.
  */
 
+const COMMUNITY_CHIPS = require('./communityChips.cjs');
+
 /** The assessment steps, mirroring `DOMAIN_CONFIG` in `src/components/AuraChat.jsx`. */
 const COMMUNITY_DOMAINS = [
     'pavs_days', 'pavs_mins', 'strength', 'medical', 'barriers', 'social',
@@ -68,7 +70,6 @@ const COMMUNITY_DOMAINS = [
 const COMMUNITY_LANGUAGES = ['en', 'ms', 'zh', 'ta'];
 
 const MAX_ANSWER_CHARS       = 500;
-const MAX_PRIOR_ANSWER_CHARS = 500;
 
 /**
  * Validates and normalises one request.
@@ -77,7 +78,7 @@ const MAX_PRIOR_ANSWER_CHARS = 500;
  * error type — `index.js` turns it into an `HttpsError`, and a test does not need
  * `firebase-functions` to check the rule.
  *
- * @returns {{ok: true, domain: string, language: string, answer: string, priorLines: string[]}
+ * @returns {{ok: true, domain: string, language: string, answer: string, forModel: boolean, priorLines: string[]}
  *         | {ok: false, message: string}}
  */
 const validateAckRequest = (data) => {
@@ -111,6 +112,8 @@ const validateAckRequest = (data) => {
         domain: payload.domain,
         language,
         answer: payload.answer.trim(),
+        forModel: isRecognisedAnswer(payload.domain, payload.answer)
+            && NO_MODEL_DOMAINS.indexOf(payload.domain) === -1,
         priorLines: priorAnswerLines(prior),
     };
 };
@@ -149,10 +152,10 @@ const validateAckRequest = (data) => {
 const MODEL_VISIBLE_DOMAINS = [
     // Screening answers. The model needs these to write an acknowledgement that
     // does not contradict what the person has already said.
-    'pavs_days', 'pavs_mins', 'strength', 'medical', 'barriers', 'social',
-    'food_insecurity', 'wellbeing', 'falls', 'healthier_sg',
+    'pavs_days', 'pavs_mins', 'strength', 'barriers', 'social',
+    'food_insecurity', 'healthier_sg',
     // Coarse context the record already carries at this granularity.
-    'demographics', 'ethnicity', 'housing_type', 'postal_code',
+    'demographics', 'ethnicity', 'housing_type',
 
     // ⚠️ DELIBERATELY ABSENT, AND NOT AN OVERSIGHT:
     //
@@ -162,6 +165,11 @@ const MODEL_VISIBLE_DOMAINS = [
     //   `sit_to_stand`     the same.
     //   `measure_setting`  names a venue a resident attended.
     //   `previous_id`      an identifier that links their records together.
+    //   `postal_code`      always typed, and nothing typed is sent (2026-12-25).
+    //   `medical`, `falls`, `wellbeing`
+    //                      AURA answers these with a fixed sentence (2026-12-25).
+    //                      Sent as an earlier answer, they would let the model
+    //                      remark on a symptom one question later.
     //
     // None of them makes an acknowledgement better, and every one of them makes a
     // resident more identifiable to whoever holds the prompt log.
@@ -179,7 +187,36 @@ const MODEL_VISIBLE_DOMAINS = [
  */
 const NO_MODEL_DOMAINS = [
     'age_years', 'grip_kg', 'sit_to_stand', 'measure_setting', 'one_change', 'previous_id',
+    'postal_code',
+    // The owner's decision, 2026-12-25: nothing a model wrote is said in answer to a
+    // symptom, a fall or how somebody is coping.
+    'medical', 'falls', 'wellbeing',
 ];
+
+/**
+ * ⚠️ ONLY A CHOICE ON OFFER REACHES THE MODEL (the owner's decision, 2026-12-25).
+ *    A typed answer can hold a name, an NRIC or a phone number, and the privacy
+ *    notice says none is collected. The chat does not send one; this is the server
+ *    refusing even if an old tab or another caller does. It also closes the injection
+ *    channel: no text a caller wrote is left in the prompt at all.
+ *
+ *    A typed answer is still ACCEPTED: `validateAckRequest` returns `forModel: false`
+ *    and the endpoint replies with nothing, which keeps the fixed sentence on screen.
+ *
+ *    `foldAnswer` must match `src/utils/recognisedAnswers.js`; a test holds both.
+ */
+const foldAnswer = (value) => String(value === null || value === undefined ? '' : value)
+    .normalize('NFC')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+
+const RECOGNISED = new Map(Object.entries(COMMUNITY_CHIPS)
+    .map(([domain, chips]) => [domain, new Set(chips.map(foldAnswer))]));
+
+const isRecognisedAnswer = (domain, text) =>
+    typeof text === 'string' && RECOGNISED.has(domain) && RECOGNISED.get(domain).has(foldAnswer(text));
 
 /**
  * A postal code goes to the model as its two-digit sector, the granularity the
@@ -195,10 +232,7 @@ const priorAnswerLines = (prior) => {
     const lines = [];
     MODEL_VISIBLE_DOMAINS.forEach((key) => {
         const value = Object.prototype.hasOwnProperty.call(prior, key) ? prior[key] : undefined;
-        if (typeof value === 'string' && value.trim() !== '') {
-            const shown = key === 'postal_code' ? coarsePostal(value) : value;
-            if (shown) lines.push('  ' + key + ': ' + shown.slice(0, MAX_PRIOR_ANSWER_CHARS));
-        }
+        if (isRecognisedAnswer(key, value)) lines.push('  ' + key + ': ' + value.trim());
     });
     return lines;
 };
@@ -227,7 +261,8 @@ module.exports = {
     COMMUNITY_DOMAINS,
     COMMUNITY_LANGUAGES,
     MAX_ANSWER_CHARS,
-    MAX_PRIOR_ANSWER_CHARS,
+    foldAnswer,
+    isRecognisedAnswer,
     validateAckRequest,
     priorAnswerLines,
     buildAckTurn,

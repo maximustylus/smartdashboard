@@ -218,17 +218,62 @@ describe('text is trimmed to what firestore.rules accepts (2026-09-24)', () => {
     it('trims every string, at any depth, to MAX_STORED_TEXT so a long answer is kept, not refused', async () => {
         const long = 'x'.repeat(5000);
         await recordTelemetry('73', {
-            payload: { ethnicity: long, perception: { improve: long, barriers: [long] } },
+            payload: { note: long, functionalStorable: { setting: long, list: [long] } },
         });
         expect(MAX_STORED_TEXT).toBe(500);
-        expect(written().payload.ethnicity).toHaveLength(500);
-        expect(written().payload.perception.improve).toHaveLength(500);
-        expect(written().payload.perception.barriers[0]).toHaveLength(500);
+        expect(written().payload.note).toHaveLength(500);
+        expect(written().payload.functionalStorable.setting).toHaveLength(500);
+        expect(written().payload.functionalStorable.list[0]).toHaveLength(500);
     });
 
     it('leaves short text, numbers and booleans exactly as they were', async () => {
         await recordTelemetry('73', { payload: { gender: 'Female', pavsScore: 105, medFlag: true, previousId: null } });
         expect(written().payload).toEqual({ gender: 'Female', pavsScore: 105, medFlag: true, previousId: null });
+    });
+});
+
+describe('typed text is not stored, even when a caller passes it (owner, 2026-12-25)', () => {
+    const written = () => addDoc.mock.calls[0][1];
+    beforeEach(() => { addDoc.mockResolvedValue({ id: 'doc1' }); });
+    const typed = 'Tan Example S1234567D 91234567';
+
+    it.each(['payload', 'flags'])('reduces every answer field under %s', async (block) => {
+        await recordTelemetry('73', {
+            sessionId: 'NX-AB12CD34E',
+            previousSessionId: typed,
+            [block]: {
+                ethnicity: typed, housingType: typed, previousId: typed,
+                perception: {
+                    aware: typed, referred: typed, rating: typed, trust: typed,
+                    barriers: typed, improve: typed, incomeAdequacy: typed,
+                },
+            },
+        });
+        const record = JSON.stringify(written());
+        ['Tan Example', 'S1234567D', '91234567'].forEach((s) => expect(record).not.toContain(s));
+        expect(written()[block].ethnicity).toBe('Other');
+        expect(written()[block].previousId).toBeNull();
+        expect(written()[block].perception.improve).toBe('Other');
+    });
+
+    it('leaves a recognised record exactly as it was', async () => {
+        const payload = {
+            ethnicity: 'Malay', housingType: 'HDB 4 Room', previousId: 'NX-AB12CD34E', gender: 'Female', age: '60+',
+            perception: { aware: true, referred: false, rating: 'About the same', trust: '4',
+                barriers: ['Too expensive', 'Too far away'], improve: '', incomeAdequacy: 'Inadequate' },
+        };
+        await recordTelemetry('73', { payload });
+        expect(written().payload).toEqual(payload);
+    });
+
+    it('catches an identifier in a field nobody has listed', async () => {
+        await recordTelemetry('73', { payload: { somethingNew: 'my NRIC is S1234567D' } });
+        expect(written().payload.somethingNew).toBe('Other');
+    });
+
+    it('never rewrites the app\'s own session id, even one that is all digits', async () => {
+        await recordTelemetry('73', { sessionId: 'NX-91234567' });
+        expect(written().sessionId).toBe('NX-91234567');
     });
 });
 

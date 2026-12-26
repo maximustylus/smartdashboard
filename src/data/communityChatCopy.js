@@ -568,8 +568,8 @@ LANGS.forEach((lang) => {
  * ⚠️ THESE HAVE REFLECTIONS, UNLIKE THE MEASUREMENT STEPS. `reflections` used to
  *    stop short of the appended questions, so the last few answers got no
  *    acknowledgement at all when the model reply was slow or failed. Five short
- *    ones are cheaper than that silence. `one_change` deliberately has none: it
- *    is free text and the next thing the resident sees is the closing line.
+ *    ones are cheaper than that silence. `one_change` deliberately has none: its
+ *    nine choices need no reply and the previous-ID question follows at once.
  */
 LANGS.forEach((lang) => {
     const c = PERCEPTION_COPY[lang];
@@ -598,6 +598,15 @@ LANGS.forEach((lang) => {
       pushed. Padding to the right length first is what keeps `byKey` honest.
     */
     const reflections = DICTIONARY[lang].reflections;
+    /*
+      `falls` never calls the model, and a `healthier_sg` reply can be refused by the
+      server's check (owner, 2026-12-25). Neither had a sentence of its own, so either
+      would have met silence. Both use the plain thank-you that already follows the
+      age question, in the same four languages: no new wording.
+    */
+    const thankYou = reflections[COPY_ORDER.indexOf('age_years')];
+    reflections[COPY_ORDER.indexOf('falls')] = thankYou;
+    reflections[COPY_ORDER.indexOf('healthier_sg')] = thankYou;
     while (reflections.length < COPY_ORDER.indexOf('income_adequacy')) reflections.push(undefined);
     reflections.push(
         /* income_adequacy */ () => c.incomeAck,

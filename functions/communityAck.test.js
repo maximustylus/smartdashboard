@@ -16,6 +16,13 @@
 
 import { describe, it, expect } from 'vitest';
 import rules from './communityAck.js';
+import chips from './communityChips.cjs';
+
+/** The questions whose EARLIER answer may accompany a later one. */
+const MODEL_VISIBLE = [
+    'pavs_days', 'pavs_mins', 'strength', 'barriers', 'social', 'food_insecurity',
+    'healthier_sg', 'demographics', 'ethnicity', 'housing_type',
+];
 
 const {
     COMMUNITY_DOMAINS, COMMUNITY_LANGUAGES, MAX_ANSWER_CHARS,
@@ -112,8 +119,9 @@ describe('priorAnswers — rebuilt, never filtered in place', () => {
 
     it('emits at most one line per ALLOWED domain, in a fixed order', () => {
         const every = {};
-        COMMUNITY_DOMAINS.forEach((d) => { every[d] = 'x'; });
+        COMMUNITY_DOMAINS.forEach((d) => { every[d] = (chips[d] || ['No previous ID'])[0]; });
         const lines = priorAnswerLines(every);
+        expect(lines.length).toBe(Object.keys(chips).filter((d) => MODEL_VISIBLE.includes(d)).length);
         // One line per allowed domain, and FEWER than the domains the endpoint
         // accepts — accepting an answer and forwarding it to a model are now two
         // different permissions, which is the whole of `CP35`.
@@ -171,9 +179,9 @@ describe('priorAnswers — rebuilt, never filtered in place', () => {
         },
     );
 
-    it('truncates a long value rather than refusing the whole request', () => {
-        const [line] = priorAnswerLines({ wellbeing: 'z'.repeat(5000) });
-        expect(line.length).toBeLessThan(600);
+    it('drops a typed value, however long, without refusing the whole request', () => {
+        expect(priorAnswerLines({ wellbeing: 'z'.repeat(5000), social: 'I live with Tan Example' })).toEqual([]);
+        expect(validateAckRequest(valid({ priorAnswers: { wellbeing: 'z'.repeat(5000) } })).ok).toBe(true);
     });
 
     it('ignores non-string and empty values', () => {
@@ -254,10 +262,16 @@ describe('the server keeps the sensitive answers away from the model', () => {
             .forEach((key) => expect(NO_MODEL_DOMAINS).toContain(key));
     });
 
-    it('sends a postal code as its sector, as the answer and as an earlier answer', () => {
+    it('never sends the three health answers, on their own turn or a later one (owner, 2026-12-25)', () => {
+        ['medical', 'falls', 'wellbeing'].forEach((key) => expect(NO_MODEL_DOMAINS).toContain(key));
+        expect(priorAnswerLines({
+            medical: 'Dizziness or chest pain when active', falls: 'One fall', wellbeing: 'Feeling good overall',
+        })).toEqual([]);
+    });
+
+    it('never sends a full postal code, and sends no postal code as an earlier answer', () => {
         expect(buildAckTurn({ domain: 'postal_code', language: 'en', answer: '520123', priorLines: [] })).not.toContain('520123');
-        const lines = priorAnswerLines({ postal_code: '520123', wellbeing: 'Feeling good overall' });
-        expect(lines.join('\n')).toContain('postal_code: 52');
-        expect(lines.join('\n')).not.toContain('520123');
+        const lines = priorAnswerLines({ postal_code: '520123', social: 'I feel quite isolated' });
+        expect(lines).toEqual(['  social: I feel quite isolated']);
     });
 });

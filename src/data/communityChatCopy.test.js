@@ -63,10 +63,9 @@ describe('every language can ask every question', () => {
       by accident shows up here instead of quietly joining the exemption.
     */
     const NO_ACKNOWLEDGEMENT = [
-        'falls', 'healthier_sg', 'grip_kg', 'sit_to_stand', 'measure_setting',
-        // Free text, and the LAST question before the closing line. An
-        // acknowledgement here would be a canned reply to whatever somebody
-        // just took the trouble to type, which reads worse than silence.
+        'grip_kg', 'sit_to_stand', 'measure_setting',
+        // An opinion, and something may still be typed. A canned reply to it
+        // reads worse than silence.
         'one_change',
     ];
 

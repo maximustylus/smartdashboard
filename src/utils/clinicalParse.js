@@ -25,9 +25,10 @@ import {
   matchesIncomeInadequacy, matchesOneToTwoRoomRental,
   parseAgeBand, exactAge, isSixtyPlusPerson,
   matchesFemale, matchesMale,
-  isNoPreviousId, parseFallsAnswer, parseHealthierSg,
+  parseFallsAnswer, parseHealthierSg,
   parsePavsDays, parsePavsMinutes,
 } from './clinicalFlags';
+import { storableOrUnknown, storablePerception, storablePreviousId } from './recognisedAnswers';
 
 export const parseClinicalData = (raw) => {
   // PAVS — Q0 days, Q1 minutes
@@ -145,8 +146,10 @@ export const parseClinicalData = (raw) => {
   const age = ageYears !== null ? parseAgeBand(String(ageYears)) : parseAgeBand(demoStr);
 
   // NEW: Ethnicity & Housing Type
-  const ethnicity = raw.ethnicity || 'Unknown';
-  const housingType = raw.housing_type || 'Unknown';
+  // The choice on offer, or `Other`: typed words are read for the flags and not
+  // kept. See `recognisedAnswers.js`.
+  const ethnicity = storableOrUnknown('ethnicity', raw.ethnicity);
+  const housingType = storableOrUnknown('housing_type', raw.housing_type);
   /**
    * ⚠️ THE FORM DERIVED THIS AND THE CHAT DID NOT — and nothing consumed it in
    *    either. The evidence page tells the public that housing is used as a social
@@ -154,7 +157,9 @@ export const parseClinicalData = (raw) => {
    *    the same shape as the retention notice before `expireCommunityAssessments`.
    *    Now derived in both pathways and routed in `communityServices.js`.
    */
-  const sdohHousing = matchesOneToTwoRoomRental(housingType);
+  // ⚠️ FROM THE PERSON'S OWN WORDS, NOT FROM `housingType`. "1-2 Room HDB" typed by
+  //    hand is not a chip, so it is stored as `Other`; it must still raise the flag.
+  const sdohHousing = matchesOneToTwoRoomRental(raw.housing_type);
 
   // Location
   // ⚠️ A REAL SECTOR OR `null` — NEVER '00'. `toSector` validates against the 81
@@ -169,9 +174,9 @@ export const parseClinicalData = (raw) => {
   const foodStr        = (raw.food_insecurity || '').toLowerCase();
   const sdohFoodInsecure = matchesFoodInsecurity(foodStr);
 
-  const prevStr    = (raw.previous_id || '');
-  const isNoId     = isNoPreviousId(prevStr);
-  const previousId = isNoId ? null : prevStr.trim().toUpperCase();
+  // Only something in the shape NEXUS mints. This box took any text, so an NRIC typed
+  // into it was stored as an ID.
+  const previousId = storablePreviousId(raw.previous_id);
 
   /*
     ── The two strength measurements, `P9` ────────────────────────────────────
@@ -217,7 +222,7 @@ export const parseClinicalData = (raw) => {
          `barriers` is repeated here because the form's block includes it; it is
          the same answer already scored above, not a second question.
     */
-    perception: {
+    perception: storablePerception({
       aware: raw.services_aware || null,
       referred: raw.ever_referred || null,
       rating: raw.service_rating || null,
@@ -225,6 +230,6 @@ export const parseClinicalData = (raw) => {
       barriers: raw.barriers || null,
       improve: raw.one_change || null,
       incomeAdequacy: raw.income_adequacy || null,
-    },
+    }),
   };
 };

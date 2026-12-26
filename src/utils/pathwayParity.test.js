@@ -117,7 +117,8 @@ describe('the perception block is carried by both pathways, and scored by neithe
             referred: 'No, never',
             rating: 'About the same',
             trust: '4',
-            improve: 'More evening sessions',
+            // Typed, so the words are not kept (owner, 2026-12-25).
+            improve: 'Other',
         });
     });
 

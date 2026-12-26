@@ -14,6 +14,7 @@ import { readLanguage, applyDocumentLanguage } from '../utils/language';
 import { getSessionId, saveProgress, loadProgress, clearProgress, loadEventMode } from '../utils/assessmentSession';
 // `AC5` — the parser lives in its own tested module now; see its header.
 import { parseClinicalData } from '../utils/clinicalParse';
+import { isRecognisedAnswer, storablePreviousId } from '../utils/recognisedAnswers';
 import { selectCTA } from '../utils/ctaRouting';
 
 // ── Cloud Function — same pattern as AuraPulseBot.jsx ────────────────────────
@@ -462,7 +463,12 @@ const AuraChatbot = () => {
     setCollectedData(updatedData);
     setIsTyping(true);
 
-    const staticAck = langData.reflections[keyAt(currentStep)]?.(text) ?? '';
+    // A previous ID that is not in our format is not kept, so AURA must not say it
+    // will be: it gives the reply for "no previous ID", which is what happens next.
+    const ackInput = stepKey === 'previous_id' && storablePreviousId(text) === null
+      ? langData.quickReplies.previous_id[0]
+      : text;
+    const staticAck = langData.reflections[keyAt(currentStep)]?.(ackInput) ?? '';
     // ⚠️ NOT `currentStep + 1`. Steps are skipped when they do not apply to this
     //    person (the falls branch is 60+ only) or when the active language has no
     //    prompt for them — see `src/utils/chatSteps.js`.
@@ -504,7 +510,11 @@ const AuraChatbot = () => {
       //    The fixed acknowledgement already on screen stays. The server refuses
       //    the same list (`functions/communityAck.js` `NO_MODEL_DOMAINS`), and
       //    `AuraChat.domainParity.test.jsx` holds the two lists together.
-      if (NO_MODEL_STEPS.includes(stepKey)) return;
+      //
+      // ⚠️ AND NOTHING TYPED IS SENT, ON ANY STEP (owner, 2026-12-25). Only a choice
+      //    on offer goes to Gemini, as this answer or as an earlier one; a person's
+      //    own words can hold a name or an NRIC. The server checks the same list.
+      if (NO_MODEL_STEPS.includes(stepKey) || !isRecognisedAnswer(stepKey, text)) return;
 
       var upgradeExpired = false;
       var upgradeTimer   = setTimeout(function() { upgradeExpired = true; }, AI_UPGRADE_WINDOW_MS);
@@ -512,7 +522,9 @@ const AuraChatbot = () => {
       communityAck({
         domain: stepKey,
         answer: text,
-        priorAnswers: updatedData,
+        priorAnswers: Object.fromEntries(
+          Object.entries(updatedData).filter(([key, value]) => isRecognisedAnswer(key, value)),
+        ),
         language: lang,
       }).then(function(result) {
         clearTimeout(upgradeTimer);

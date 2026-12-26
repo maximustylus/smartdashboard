@@ -45,6 +45,11 @@
  * where it would not be elsewhere; `income_adequacy` is the exception and is
  * matched by `matchesIncomeInadequacy` in `clinicalFlags.js`, per language, for
  * exactly the reason `CP26` exists.
+ *
+ * ⚠️ `changeChips` IS THE OTHER EXCEPTION, since 2026-12-26: nine set choices replaced
+ *    the typing box, in ONE ORDER in every language, because choice `n` is stored as
+ *    English choice `n` (`recognisedAnswers.js`). Add or move one in all four or not at
+ *    all. No person has read the Chinese or Tamil: the owner chose not to wait for a reader.
  */
 export const PERCEPTION_COPY = Object.freeze({
     en: Object.freeze({
@@ -69,7 +74,17 @@ export const PERCEPTION_COPY = Object.freeze({
         comfortAck: 'Understood.',
 
         changePrompt: 'If you could change one thing about health care in your neighbourhood, what would it be?',
-        changeChips: Object.freeze(['Nothing comes to mind']),
+        changeChips: Object.freeze([
+            'Lower cost',
+            'Services closer to home',
+            'Shorter waiting times',
+            'More evening and weekend hours',
+            'Clearer information on what is available',
+            'More help in my language',
+            'More exercise and health activities',
+            'Other',
+            'Nothing to change',
+        ]),
     }),
 
     ms: Object.freeze({
@@ -94,7 +109,17 @@ export const PERCEPTION_COPY = Object.freeze({
         comfortAck: 'Saya faham. ',
 
         changePrompt: 'Jika anda boleh mengubah satu perkara tentang penjagaan kesihatan di kejiranan anda, apakah itu?',
-        changeChips: Object.freeze(['Tiada yang terlintas']),
+        changeChips: Object.freeze([
+            'Kos lebih rendah',
+            'Perkhidmatan lebih dekat dengan rumah',
+            'Masa menunggu lebih singkat',
+            'Lebih banyak waktu malam dan hujung minggu',
+            'Maklumat lebih jelas tentang perkhidmatan yang ada',
+            'Lebih banyak bantuan dalam bahasa saya',
+            'Lebih banyak aktiviti senaman dan kesihatan',
+            'Lain-lain',
+            'Tiada apa yang perlu diubah',
+        ]),
     }),
 
     zh: Object.freeze({
@@ -119,7 +144,17 @@ export const PERCEPTION_COPY = Object.freeze({
         comfortAck: '了解。',
 
         changePrompt: '如果您能改变社区医疗的一件事，那会是什么？',
-        changeChips: Object.freeze(['暂时想不到']),
+        changeChips: Object.freeze([
+            '费用更低',
+            '服务离家更近',
+            '等候时间更短',
+            '增加晚上和周末的服务时间',
+            '更清楚地介绍有哪些服务',
+            '用我的语言提供更多帮助',
+            '更多运动和健康活动',
+            '其他',
+            '没有需要改变的',
+        ]),
     }),
 
     ta: Object.freeze({
@@ -144,8 +179,23 @@ export const PERCEPTION_COPY = Object.freeze({
         comfortAck: 'புரிந்தது. ',
 
         changePrompt: 'உங்கள் அக்கம்பக்கத்தில் சுகாதார சேவையில் ஒரு விஷயத்தை மாற்ற முடிந்தால், அது என்னவாக இருக்கும்?',
-        changeChips: Object.freeze(['எதுவும் நினைவுக்கு வரவில்லை']),
+        changeChips: Object.freeze([
+            'குறைந்த செலவு',
+            'வீட்டிற்கு அருகில் சேவைகள்',
+            'குறைவான காத்திருப்பு நேரம்',
+            'மாலை மற்றும் வார இறுதியில் கூடுதல் சேவை நேரம்',
+            'கிடைக்கும் சேவைகள் பற்றிய தெளிவான தகவல்',
+            'என் மொழியில் கூடுதல் உதவி',
+            'கூடுதல் உடற்பயிற்சி மற்றும் சுகாதார நடவடிக்கைகள்',
+            'மற்றவை',
+            'மாற்ற எதுவும் இல்லை',
+        ]),
     }),
 });
+
+/** The nine "one thing to change" choices by language, for the form's own list. */
+export const CHANGE_CHIPS = Object.freeze(Object.fromEntries(
+    Object.entries(PERCEPTION_COPY).map(([lang, copy]) => [lang, copy.changeChips]),
+));
 
 export default PERCEPTION_COPY;

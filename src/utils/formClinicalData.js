@@ -13,6 +13,7 @@ import {
   // English chip. See `matchesOneToTwoRoomRental`.
   matchesOneToTwoRoomRental,
 } from './clinicalFlags';
+import { storableOrUnknown, storablePreviousId } from './recognisedAnswers';
 import { sitToStandProtocolForAge } from './functionalMeasures';
 import { measurementResults, toStorableMeasurements } from './measurementAnswers';
 
@@ -136,7 +137,9 @@ export const deriveFormClinicalData = (answers = {}) => {
   const wasAskedFalls = isSixtyPlusPerson({ age_years: f.ageYears });
   const falls = parseFallsAnswer(wasAskedFalls ? f.falls : '');
   const healthierSgEnrolled = parseHealthierSg(f.healthierSg);
-  const previousId = answerText(f.previousId).trim().toUpperCase() || null;
+  // Only something in the shape NEXUS mints: this is a free text box. See
+  // `recognisedAnswers.js`.
+  const previousId = storablePreviousId(f.previousId);
 
   // One reading of the age, shared by the band below and by `P9`'s comparisons.
   const ageYears = parseAgeYears(f.ageYears);
@@ -188,8 +191,8 @@ export const deriveFormClinicalData = (answers = {}) => {
       one list is edited.
     */
     sdohHousing: matchesOneToTwoRoomRental(f.housing),
-    ethnicity: answerText(f.race, 'Unknown') || 'Unknown',
-    housingType: answerText(f.housing, 'Unknown') || 'Unknown',
+    ethnicity: storableOrUnknown('ethnicity', f.race),
+    housingType: storableOrUnknown('housing_type', f.housing),
     postalSector: toSector(f.postalCode),
     /*
       ⚠️ THE BAND IS DERIVED FROM THE YEAR, NOT ASKED FOR. `P9` replaced the form's

@@ -64,10 +64,12 @@ import { isValidSector } from '../utils/singapore/postalSectors';
 import { isSixtyPlusPerson, parseAgeYears } from '../utils/clinicalFlags';
 import { measuresCopyFor } from '../data/measuresCopy';
 import { FALLS_CHIPS, HSG_CHIPS } from '../data/screeningChips';
+import { CHANGE_CHIPS } from '../data/perceptionCopy';
 import { MEASUREMENT_SETTINGS } from '../data/functionalNorms';
 import { sitToStandProtocolForAge } from '../utils/functionalMeasures';
 import { numberIn } from '../utils/measurementAnswers';
 import { DAYS_MIDPOINT, MINS_MIDPOINT, deriveFormClinicalData } from '../utils/formClinicalData';
+import { storablePerception } from '../utils/recognisedAnswers';
 import { selectCTA } from '../utils/ctaRouting';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -162,6 +164,7 @@ const optionsFromChips = (chips) => chips.en.map((value, i) => ({
 
 const FALLS_OPTIONS = optionsFromChips(FALLS_CHIPS);
 const HEALTHIER_SG_OPTIONS = optionsFromChips(HSG_CHIPS);
+const CHANGE_OPTIONS = optionsFromChips(CHANGE_CHIPS);
 
 const WELLBEING_OPTIONS = [
   { value: 'Feeling good overall',                           en: 'Feeling good overall',                             ms: 'Perasaan baik secara keseluruhannya',        zh: '整体感觉不错',            ta: 'ஒட்டுமொத்தமாக நல்லாக உணர்கிறேன்'        },
@@ -608,9 +611,10 @@ const Card = ({ children, tinted = false }) => (
 const Note = ({ text }) => <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-1.5 ml-1">{text}</p>;
 const Req  = () => <span className="text-teal-500 ml-0.5" title="Required">*</span>;
 
-const RadioRow = ({ opt, selected, onSelect, lang }) => (
+// `onClear` is for an optional question: tapping the chosen row again undoes it.
+const RadioRow = ({ opt, selected, onSelect, onClear, lang }) => (
   <label className={`flex items-center gap-3 cursor-pointer p-3 rounded-xl border transition-all ${selected ? 'bg-teal-50 dark:bg-teal-900/30 border-teal-300 dark:border-teal-600' : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:border-teal-200 dark:hover:border-teal-700'}`}>
-    <input type="radio" checked={selected} onChange={onSelect} className="w-4 h-4 text-teal-600 focus:ring-teal-500" />
+    <input type="radio" checked={selected} onChange={onSelect} onClick={selected ? onClear : undefined} className="w-4 h-4 text-teal-600 focus:ring-teal-500" />
     <span className="text-sm font-bold text-slate-700 dark:text-slate-300">{opt[lang] || opt.en}</span>
   </label>
 );
@@ -843,10 +847,12 @@ export default function ConventionalForm() {
         */
         flags: {
           ...flags,
-          perception: {
+          // Choices on offer only, or `Other`: an answer typed before "one thing to
+          // change" became a list may still be in a saved draft. See `recognisedAnswers.js`.
+          perception: storablePerception({
             aware: f.aware, referred: f.referred, rating: f.rating, trust: f.trust,
             barriers: f.barriers, improve: f.improve, incomeAdequacy: f.incomeAdequacy,
-          },
+          }),
         },
         /*
           ⚠️ `flags.age` IS THE BAND, AND SENDING `f.ageYears` HERE WOULD BE A REAL
@@ -1056,12 +1062,16 @@ export default function ConventionalForm() {
             </div>
           </div>
 
-          <div>
-            <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">
+          <div role="group" aria-labelledby="improve-question">
+            <p id="improve-question" className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">
               {t.improveQ} <span className="text-slate-400 font-normal text-xs ml-1">({t.optional})</span>
-            </label>
-            <textarea rows={3} value={f.improve} onChange={e => set('improve', e.target.value)}
-              className={`${inputCls} resize-none rounded-2xl`} placeholder="…" />
+            </p>
+            <div className="space-y-2">
+              {CHANGE_OPTIONS.map(o => (
+                <RadioRow key={o.value} opt={o} selected={f.improve === o.value}
+                  onSelect={() => set('improve', o.value)} onClear={() => set('improve', '')} lang={lang} />
+              ))}
+            </div>
           </div>
         </div>
       </Card>

@@ -1285,7 +1285,8 @@ const WELL_WELL_PROMPT = [
     '- NEVER use clinical jargon. Speak plainly, as a trusted health coach would',
     '- NEVER give medical advice, a diagnosis, a risk score or a recommendation. You write ONE',
     '  acknowledgement sentence. The assessment itself is computed elsewhere and is not yours.',
-    '- Do NOT repeat the question back to the person',
+    '- Do NOT repeat the question back to the person, and do NOT ask one of your own',
+    '- Do NOT use any figures or digits. Do NOT mention illnesses, medicines or places of care',
     '- Do NOT mention AURA, Well Well, NEXUS, or any system names',
     /*
       ⚠️ THE DASH RULE IS NOT A STYLE PREFERENCE, IT IS THE ONLY PLACE IT CAN
@@ -1316,6 +1317,8 @@ const WELL_WELL_PROMPT = [
 // and for the same reason: this is the security boundary of the one endpoint the
 // public can reach.
 const communityAckRules = require('./communityAck');
+// What the model wrote back, checked before a resident sees it (owner, 2026-12-25).
+const { replyFault } = require('./replyCheck.cjs');
 
 // The counting half of `CP7`. The decisions are pure and unit-tested in `npm test`;
 // what is left here is one read, one increment, and the logging that makes the App
@@ -1533,8 +1536,9 @@ exports.communityAck = onCall({
     if (!checked.ok) throw new HttpsError('invalid-argument', checked.message);
 
     // The owner's decision, 2026-09-24: these answers never reach the model. An
-    // empty reply keeps the fixed acknowledgement already on screen.
-    if (communityAckRules.NO_MODEL_DOMAINS.includes(checked.domain)) return { text: '' };
+    // empty reply keeps the fixed acknowledgement already on screen. Since 2026-12-25
+    // the same is true of anything typed: only a choice on offer is sent.
+    if (!checked.forModel) return { text: '' };
 
     try {
         const turn = communityAckRules.buildAckTurn(checked);
@@ -1559,7 +1563,14 @@ exports.communityAck = onCall({
         // forward upstream billing text to an anonymous browser.
         const gen = await geminiGenerate(requestBody, 20000, '[communityAck]');
 
-        return { text: String(extractText(gen.data) || '').trim() };
+        // An empty reply keeps the fixed sentence on screen. The reason is logged and
+        // the text is not: it may echo the resident's answer.
+        const reply = String(extractText(gen.data) || '').trim();
+        const fault = replyFault(reply, checked.language);
+        if (fault) {
+            logger.info('[communityAck] reply not shown', { reason: fault, domain: checked.domain, language: checked.language });
+        }
+        return { text: fault ? '' : reply };
 
     } catch (error) {
         if (error instanceof HttpsError) throw error;
